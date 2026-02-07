@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GameNova - Global Gaming News</title>
+
+<style>
+body{
+ margin:0;
+ font-family:Segoe UI,Arial;
+ background:#0b0d18;
+ color:white;
+}
+
+/* HEADER */
+.header{
+ background:#111427;
+ border-bottom:2px solid #ff2e63;
+}
+.nav{
+ max-width:1200px;
+ margin:auto;
+ padding:15px;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ flex-wrap:wrap;
+}
+.logo{
+ font-size:28px;
+ font-weight:900;
+ color:#ff2e63;
+}
+.slogan{
+ font-size:12px;
+ opacity:.7;
+}
+
+.menu{
+ display:flex;
+ gap:15px;
+ flex-wrap:wrap;
+}
+.menu a{
+ color:#ccc;
+ text-decoration:none;
+}
+.menu a:hover{color:#ff2e63}
+
+/* BREAKING */
+.breaking{
+ background:linear-gradient(90deg,#ff2e63,#ff004c);
+ padding:8px 15px;
+ font-weight:bold;
+ overflow:hidden;
+ white-space:nowrap;
+}
+.breaking span{
+ display:inline-block;
+ padding-left:100%;
+ animation:scroll 18s linear infinite;
+}
+@keyframes scroll{
+ from{transform:translateX(0)}
+ to{transform:translateX(-100%)}
+}
+
+/* CONTAINER */
+.container{
+ max-width:900px;
+ margin:auto;
+ padding:15px;
+}
+
+/* SEARCH */
+#searchInput{
+ width:100%;
+ padding:14px;
+ border-radius:12px;
+ border:none;
+ background:#151935;
+ color:white;
+ font-size:16px;
+ margin-bottom:12px;
+}
+
+/* CATEGORIES */
+.catbar{
+ display:flex;
+ gap:10px;
+ overflow-x:auto;
+ margin-bottom:20px;
+}
+.cat{
+ background:#151935;
+ border:none;
+ color:#ccc;
+ padding:10px 16px;
+ border-radius:20px;
+ font-weight:bold;
+ cursor:pointer;
+}
+.cat.active{
+ background:#ff2e63;
+ color:white;
+}
+
+/* TRENDING */
+.trending-box{
+ margin-bottom:25px;
+}
+.trend-title{
+ font-size:20px;
+ font-weight:900;
+ margin-bottom:10px;
+ color:#ff2e63;
+}
+.trend-item{
+ background:#151935;
+ padding:12px;
+ border-radius:12px;
+ margin-bottom:8px;
+ cursor:pointer;
+}
+.trend-item:hover{
+ background:#1c2147;
+}
+
+/* FEATURED */
+.featured{
+ position:relative;
+ border-radius:20px;
+ overflow:hidden;
+ margin-bottom:25px;
+ cursor:pointer;
+}
+.featured img{
+ width:100%;
+ height:220px;
+ object-fit:cover;
+ filter:brightness(.6);
+}
+.featured-title{
+ position:absolute;
+ bottom:15px;
+ left:15px;
+ font-size:22px;
+ font-weight:900;
+}
+
+/* CARD */
+.card{
+ display:flex;
+ gap:12px;
+ background:#151935;
+ border-radius:14px;
+ margin-bottom:12px;
+ overflow:hidden;
+ cursor:pointer;
+}
+.card img{
+ width:120px;
+ height:80px;
+ object-fit:cover;
+}
+.card-body{
+ padding:8px;
+}
+.meta{
+ font-size:12px;
+ opacity:.6;
+}
+
+/* FOOTER */
+.footer{
+ margin-top:40px;
+ padding:25px;
+ border-top:1px solid #222;
+ text-align:center;
+ opacity:.6;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+ <div class="nav">
+  <div>
+   <div class="logo">GameNova</div>
+   <div class="slogan">Global Gaming News</div>
+  </div>
+
+  <div class="menu">
+   <a href="#">Home</a>
+   <a href="#">PC</a>
+   <a href="#">Console</a>
+   <a href="#">Mobile</a>
+   <a href="#">Esports</a>
+  </div>
+ </div>
+</div>
+
+<div class="breaking">
+ <span id="breakingText">Loading latest gaming news...</span>
+</div>
+
+<div class="container">
+
+<input id="searchInput" placeholder="Search gaming news...">
+
+<div class="catbar">
+ <button class="cat active" onclick="setCat('all',this)">All</button>
+ <button class="cat" onclick="setCat('pc',this)">PC</button>
+ <button class="cat" onclick="setCat('console',this)">Console</button>
+ <button class="cat" onclick="setCat('mobile',this)">Mobile</button>
+ <button class="cat" onclick="setCat('leaks',this)">Leaks</button>
+ <button class="cat" onclick="setCat('esports',this)">Esports</button>
+</div>
+
+<!-- TRENDING -->
+<div class="trending-box">
+ <div class="trend-title">🔥 Most Read Today</div>
+ <div id="trending"></div>
+</div>
+
+<div id="featured"></div>
+<div id="news"></div>
+
+</div>
+
+<div class="footer">
+© 2026 GameNova — Global Gaming News
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+
+<script>
+firebase.initializeApp({
+ apiKey:"AIzaSyDxvhrQB8gCA-70n9ohLRyzmJVPPGfw-M",
+ authDomain:"game-news-553d9.firebaseapp.com",
+ projectId:"game-news-553d9"
+});
+
+var db=firebase.firestore();
+var allNews=[];
+var currentCategory="all";
+
+function timeAgo(ts){
+ if(!ts) return "";
+ const d=(Date.now()-ts.toDate())/1000;
+ if(d<3600) return Math.floor(d/60)+"m ago";
+ if(d<86400) return Math.floor(d/3600)+"h ago";
+ return Math.floor(d/86400)+"d ago";
+}
+
+/* BREAKING */
+db.collection("news").orderBy("createdAt","desc").limit(1)
+.onSnapshot(s=>{
+ s.forEach(doc=>{
+  breakingText.innerText=doc.data().title;
+ });
+});
+
+/* TRENDING */
+db.collection("news").orderBy("views","desc").limit(5)
+.onSnapshot(snap=>{
+ trending.innerHTML="";
+ snap.forEach(doc=>{
+  let n=doc.data();
+  trending.innerHTML+=`
+   <div class="trend-item" onclick="openNews('${doc.id}')">
+    🔥 ${n.title} (${n.views||0} views)
+   </div>
+  `;
+ });
+});
+
+/* LOAD NEWS */
+db.collection("news").orderBy("createdAt","desc")
+.onSnapshot(snap=>{
+ allNews=[];
+ snap.forEach(doc=>{
+  allNews.push({id:doc.id,...doc.data()});
+ });
+ renderNews();
+});
+
+/* FILTER */
+function setCat(cat,el){
+ currentCategory=cat;
+ document.querySelectorAll(".cat").forEach(b=>b.classList.remove("active"));
+ el.classList.add("active");
+ renderNews();
+}
+
+searchInput.addEventListener("input",renderNews);
+
+function renderNews(){
+ news.innerHTML="";
+ featured.innerHTML="";
+ let first=true;
+ let q=searchInput.value.toLowerCase();
+
+ allNews
+ .filter(n=>{
+  let okCat=currentCategory=="all"||n.category==currentCategory;
+  let okSearch=n.title.toLowerCase().includes(q);
+  return okCat && okSearch;
+ })
+ .forEach(n=>{
+  if(first){
+   featured.innerHTML=`
+   <div class="featured" onclick="openNews('${n.id}')">
+    <img src="${n.image}">
+    <div class="featured-title">${n.title}</div>
+   </div>`;
+   first=false;
+   return;
+  }
+
+  news.innerHTML+=`
+  <div class="card" onclick="openNews('${n.id}')">
+   <img src="${n.image}">
+   <div class="card-body">
+    <b>${n.title}</b>
+    <div class="meta">${timeAgo(n.createdAt)} · 👀 ${n.views||0}</div>
+   </div>
+  </div>`;
+ });
+}
+
+function openNews(id){
+ location.href="news.html?id="+id;
+}
+</script>
+
+</body>
+</html>

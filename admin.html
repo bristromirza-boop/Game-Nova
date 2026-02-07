@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel – Game News</title>
+
+<style>
+body{
+  background:#0e0e11;
+  color:#fff;
+  font-family:sans-serif;
+  padding:20px
+}
+h1{margin-bottom:15px}
+input, select, textarea, button{
+  width:100%;
+  padding:14px;
+  margin:10px 0;
+  border-radius:12px;
+  border:none;
+  font-size:15px
+}
+button{
+  background:#6a00ff;
+  color:#fff;
+  font-weight:bold
+}
+.news-item{
+  background:#16161d;
+  padding:12px;
+  border-radius:12px;
+  margin-top:10px
+}
+.news-actions{
+  display:flex;
+  gap:10px;
+  margin-top:8px
+}
+.edit{background:#00d4ff;color:#000}
+.delete{background:#ff3b3b}
+
+#preview{
+  width:100%;
+  border-radius:12px;
+  display:none;
+  margin-top:10px
+}
+#progressBox{
+  display:none;
+  margin-top:8px;
+  background:#222;
+  border-radius:8px;
+  overflow:hidden
+}
+#progressBar{
+  height:8px;
+  width:0;
+  background:#6a00ff
+}
+</style>
+</head>
+
+<body>
+
+<h1>🛠 Admin Panel</h1>
+
+<input id="title" placeholder="Naslov vijesti">
+
+<input type="file" id="imageFile" accept="image/*">
+
+<img id="preview">
+
+<div id="progressBox">
+  <div id="progressBar"></div>
+</div>
+
+<select id="category">
+  <option value="pc">PC</option>
+  <option value="mobile">Mobile</option>
+  <option value="console">Console</option>
+  <option value="esports">Esports</option>
+</select>
+
+<textarea id="content" placeholder="Tekst vijesti"></textarea>
+
+<button onclick="saveNews()">Sačuvaj vijest</button>
+
+<hr>
+<h3>📰 Objavljene vijesti</h3>
+<div id="list"></div>
+
+<!-- Firebase v8 -->
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+
+<script>
+/* FIREBASE CONFIG */
+firebase.initializeApp({
+  apiKey: "AIzaSyDxvhrQB8gCA-70n9ohLRyzmJVPPGfw-M",
+  authDomain: "game-news-553d9.firebaseapp.com",
+  projectId: "game-news-553d9"
+});
+
+var db = firebase.firestore();
+var editId = null;
+
+/* PREVIEW */
+imageFile.onchange = () => {
+  const file = imageFile.files[0];
+  if(!file) return;
+  preview.src = URL.createObjectURL(file);
+  preview.style.display = "block";
+};
+
+/* SAVE */
+function saveNews(){
+  if(!title.value || !content.value){
+    alert("Naslov i tekst su obavezni");
+    return;
+  }
+  if(editId){
+    updateNews();
+  }else{
+    addNews();
+  }
+}
+
+/* ADD */
+function addNews(){
+  uploadImage(url=>{
+    db.collection("news").add({
+      title: title.value,
+      image: url,
+      category: category.value,
+      content: content.value,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    resetForm();
+  });
+}
+
+/* UPDATE */
+function updateNews(){
+  var ref = db.collection("news").doc(editId);
+  var data = {
+    title: title.value,
+    category: category.value,
+    content: content.value
+  };
+
+  if(imageFile.files[0]){
+    uploadImage(url=>{
+      data.image = url;
+      ref.update(data);
+      resetForm();
+    });
+  }else{
+    ref.update(data);
+    resetForm();
+  }
+}
+
+/* UPLOAD (IMGBB + PROGRESS) */
+function uploadImage(callback){
+  var file = imageFile.files[0];
+  if(!file){
+    alert("Izaberi sliku");
+    return;
+  }
+
+  var xhr = new XMLHttpRequest();
+  xhr.open("POST","https://api.imgbb.com/1/upload?key=6fc7059f8e7c9dd7e6fafb3caf8553bf");
+
+  xhr.upload.onprogress = e=>{
+    if(e.lengthComputable){
+      progressBox.style.display="block";
+      progressBar.style.width=(e.loaded/e.total*100)+"%";
+    }
+  };
+
+  xhr.onload = ()=>{
+    var res = JSON.parse(xhr.responseText);
+    if(!res.success){
+      alert("Upload nije uspio");
+      return;
+    }
+    callback(res.data.url);
+  };
+
+  var formData = new FormData();
+  formData.append("image",file);
+  xhr.send(formData);
+}
+
+/* RESET */
+function resetForm(){
+  title.value="";
+  content.value="";
+  imageFile.value="";
+  preview.style.display="none";
+  progressBox.style.display="none";
+  progressBar.style.width="0";
+  editId=null;
+}
+
+/* LOAD */
+db.collection("news").orderBy("createdAt","desc")
+.onSnapshot(snap=>{
+  list.innerHTML="";
+  snap.forEach(doc=>{
+    let n=doc.data();
+    list.innerHTML+=`
+      <div class="news-item">
+        <b>${n.title}</b><br>
+        <small>${n.category}</small>
+        <div class="news-actions">
+          <button class="edit" onclick="editNews('${doc.id}')">Edit</button>
+          <button class="delete" onclick="deleteNews('${doc.id}')">Delete</button>
+        </div>
+      </div>
+    `;
+  });
+});
+
+/* EDIT */
+function editNews(id){
+  db.collection("news").doc(id).get().then(d=>{
+    let n=d.data();
+    title.value=n.title;
+    category.value=n.category;
+    content.value=n.content;
+    editId=id;
+    window.scrollTo({top:0,behavior:"smooth"});
+  });
+}
+
+/* DELETE */
+function deleteNews(id){
+  if(confirm("Sigurno obrisati vijest?")){
+    db.collection("news").doc(id).delete();
+  }
+}
+</script>
+
+</body>
+</html>

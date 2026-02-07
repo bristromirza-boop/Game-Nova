@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title id="metaTitle">GameNova</title>
+
+<meta name="description" id="metaDesc" content="Gaming news">
+<meta property="og:title" id="ogTitle">
+<meta property="og:description" id="ogDesc">
+<meta property="og:image" id="ogImg">
+
+<style>
+body{
+ margin:0;
+ font-family:Segoe UI,Arial;
+ background:#0b0d18;
+ color:white;
+}
+
+.header{
+ background:#111427;
+ padding:15px;
+ font-weight:900;
+ font-size:22px;
+ color:#ff2e63;
+}
+
+.container{
+ max-width:900px;
+ margin:auto;
+ padding:15px;
+}
+
+.title{
+ font-size:30px;
+ font-weight:900;
+}
+
+.meta{
+ opacity:.6;
+ margin:10px 0;
+}
+
+.mainimg{
+ width:100%;
+ border-radius:12px;
+ margin:15px 0;
+}
+
+.content{
+ line-height:1.7;
+ font-size:18px;
+ color:#ddd;
+}
+
+.share button{
+ background:#ff2e63;
+ border:none;
+ padding:10px 16px;
+ border-radius:10px;
+ color:white;
+ font-weight:bold;
+}
+
+/* LIKE */
+.likebox{
+ margin:15px 0;
+ font-size:18px;
+ display:flex;
+ align-items:center;
+ gap:10px;
+}
+
+.likebtn{
+ background:#ff2e63;
+ border:none;
+ padding:8px 16px;
+ border-radius:8px;
+ color:white;
+ font-weight:bold;
+}
+
+/* COMMENTS */
+.comments-box{
+ margin-top:40px;
+}
+
+.cinput,.ctext{
+ width:100%;
+ padding:12px;
+ margin-top:8px;
+ border-radius:10px;
+ border:none;
+ background:#151935;
+ color:white;
+}
+
+.cbtn{
+ margin-top:10px;
+ background:#ff2e63;
+ border:none;
+ padding:10px 18px;
+ border-radius:10px;
+ color:white;
+ font-weight:bold;
+}
+
+.comment{
+ background:#151935;
+ padding:10px;
+ border-radius:10px;
+ margin-top:10px;
+}
+
+.cname{
+ font-weight:bold;
+ color:#ff2e63;
+}
+
+/* RELATED */
+.related{
+ margin-top:40px;
+}
+
+.rel-item{
+ background:#151935;
+ padding:12px;
+ border-radius:12px;
+ margin-bottom:8px;
+ cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">GameNova</div>
+
+<div class="container">
+
+<div class="title" id="title"></div>
+<div class="meta" id="meta"></div>
+
+<img id="image" class="mainimg">
+
+<div class="share">
+ <button onclick="shareLink()">Share</button>
+</div>
+
+<div class="likebox">
+ ❤️ <span id="likes">0</span> likes
+ <button onclick="addLike()" class="likebtn">Like</button>
+</div>
+
+<div class="content" id="content"></div>
+
+<!-- COMMENTS -->
+<div class="comments-box">
+<h3>💬 Comments</h3>
+
+<input id="cname" placeholder="Your name" class="cinput">
+<textarea id="ctext" placeholder="Write a comment..." class="ctext"></textarea>
+<button onclick="sendComment()" class="cbtn">Post Comment</button>
+
+<div id="comments"></div>
+</div>
+
+<div class="related">
+ <h3>Related News</h3>
+ <div id="related"></div>
+</div>
+
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+
+<script>
+firebase.initializeApp({
+ apiKey:"AIzaSyDxvhrQB8gCA-70n9ohLRyzmJVPPGfw-M",
+ authDomain:"game-news-553d9.firebaseapp.com",
+ projectId:"game-news-553d9"
+});
+
+var db=firebase.firestore();
+var id=new URLSearchParams(location.search).get("id");
+var ref=db.collection("news").doc(id);
+
+function timeAgo(ts){
+ if(!ts) return "";
+ const d=(Date.now()-ts.toDate())/1000;
+ if(d<3600) return Math.floor(d/60)+"m ago";
+ if(d<86400) return Math.floor(d/3600)+"h ago";
+ return Math.floor(d/86400)+"d ago";
+}
+
+/* VIEWS */
+ref.update({views:firebase.firestore.FieldValue.increment(1)});
+
+ref.get().then(doc=>{
+ let n=doc.data();
+
+ title.innerText=n.title;
+ image.src=n.image;
+ content.innerText=n.content;
+ meta.innerText=timeAgo(n.createdAt)+" · 👀 "+(n.views||0);
+ likes.innerText=n.likes||0;
+
+ document.title=n.title+" | GameNova";
+ metaDesc.content=n.title;
+ ogTitle.content=n.title;
+ ogDesc.content=n.title;
+ ogImg.content=n.image;
+
+ loadRelated(n.category);
+});
+
+/* LIKE */
+function addLike(){
+ ref.update({
+  likes:firebase.firestore.FieldValue.increment(1)
+ });
+}
+
+/* SHARE */
+function shareLink(){
+ navigator.clipboard.writeText(window.location.href);
+ alert("Link copied!");
+}
+
+/* RELATED */
+function loadRelated(cat){
+ db.collection("news")
+ .where("category","==",cat)
+ .limit(5)
+ .get()
+ .then(snap=>{
+  related.innerHTML="";
+  snap.forEach(doc=>{
+   if(doc.id==id) return;
+   let n=doc.data();
+   related.innerHTML+=`
+   <div class="rel-item" onclick="openNews('${doc.id}')">
+    🔥 ${n.title}
+   </div>`;
+  });
+ });
+}
+
+/* COMMENTS */
+function sendComment(){
+ let name=cname.value.trim();
+ let text=ctext.value.trim();
+ if(!name||!text) return alert("Write name and comment");
+
+ db.collection("news").doc(id)
+ .collection("comments")
+ .add({
+  name:name,
+  text:text,
+  time:new Date()
+ });
+
+ cname.value="";
+ ctext.value="";
+}
+
+function loadComments(){
+ db.collection("news").doc(id)
+ .collection("comments")
+ .orderBy("time","desc")
+ .onSnapshot(snap=>{
+  comments.innerHTML="";
+  snap.forEach(doc=>{
+   let c=doc.data();
+   comments.innerHTML+=`
+   <div class="comment">
+    <div class="cname">${c.name}</div>
+    <div>${c.text}</div>
+   </div>`;
+  });
+ });
+}
+
+loadComments();
+
+function openNews(id){
+ location.href="news.html?id="+id;
+}
+</script>
+
+</body>
+</html>
